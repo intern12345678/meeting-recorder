@@ -27,6 +27,9 @@ public sealed class AudioRecorder : IDisposable
 
     public float LoopbackPeak { get; private set; }
     public float MicPeak { get; private set; }
+
+    /// <summary>While true, the mic channel is written as silence (meeting audio unaffected).</summary>
+    public bool MicMuted { get; set; }
     public TimeSpan Elapsed => _clock.Elapsed;
     public string? WavPath { get; private set; }
     public Exception? CaptureError { get; private set; }
@@ -39,6 +42,7 @@ public sealed class AudioRecorder : IDisposable
         if (_recording) throw new InvalidOperationException("Already recording");
         WavPath = wavPath;
         CaptureError = null;
+        MicMuted = false;   // every recording starts with the mic audible
 
         _loopback = new WasapiLoopbackCapture(speakerDevice);
         _mic = new WasapiCapture(micDevice);
@@ -53,8 +57,10 @@ public sealed class AudioRecorder : IDisposable
         };
         _mic.DataAvailable += (_, e) =>
         {
+            // Feed zeros while muted so the mic stream keeps its timing in the mix.
+            if (MicMuted) Array.Clear(e.Buffer, 0, e.BytesRecorded);
             _micBuffer.AddSamples(e.Buffer, 0, e.BytesRecorded);
-            MicPeak = Peak(e.Buffer, e.BytesRecorded, _mic.WaveFormat);
+            MicPeak = MicMuted ? 0 : Peak(e.Buffer, e.BytesRecorded, _mic.WaveFormat);
         };
         _loopback.RecordingStopped += (_, e) => OnCaptureStopped(e.Exception);
         _mic.RecordingStopped += (_, e) => OnCaptureStopped(e.Exception);

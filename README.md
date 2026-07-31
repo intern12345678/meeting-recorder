@@ -35,7 +35,12 @@ call and **Stop and save** after.
      playing through a different speaker — pick the right one in the top
      dropdown (the one you actually hear the call through), then press Record
      again.
-4. When the meeting ends, press **⏹ Stop and save** and choose where to save
+4. When you mute yourself in the meeting, press **🔇 Mute my mic in the
+   recording** too (or hit **Ctrl+Alt+M** from any window). Things you say
+   while muted then stay out of the recording. The button turns orange while
+   your mic is muted — press it again (or Ctrl+Alt+M) when you unmute.
+   Every new recording starts with the mic ON.
+5. When the meeting ends, press **⏹ Stop and save** and choose where to save
    the MP3.
 
 That's it. The MP3 has everything mixed together, ready to share or transcribe.

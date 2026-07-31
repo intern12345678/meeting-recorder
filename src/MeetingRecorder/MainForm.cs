@@ -9,6 +9,7 @@ public sealed class MainForm : Form
     private readonly ProgressBar _speakerLevel = new() { Width = 380, Height = 10, Maximum = 100, Style = ProgressBarStyle.Continuous };
     private readonly ProgressBar _micLevel = new() { Width = 380, Height = 10, Maximum = 100, Style = ProgressBarStyle.Continuous };
     private readonly Button _recordButton = new() { Width = 380, Height = 64, Font = new Font("Segoe UI", 14f, FontStyle.Bold) };
+    private readonly Button _muteButton = new() { Width = 380, Height = 42, Font = new Font("Segoe UI", 10.5f, FontStyle.Bold) };
     private readonly Label _timeLabel = new() { AutoSize = true, Font = new Font("Segoe UI", 22f, FontStyle.Bold), Text = "00:00:00" };
     private readonly Label _statusLabel = new() { AutoSize = true, ForeColor = Color.DimGray, Text = "Pick your devices (already set to your defaults), then press Record." };
     private readonly LinkLabel _refreshLink = new() { AutoSize = true, Text = "refresh device list" };
@@ -25,7 +26,7 @@ public sealed class MainForm : Form
         Text = "Meeting Recorder";
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
-        ClientSize = new Size(420, 386);
+        ClientSize = new Size(420, 436);
         Font = new Font("Segoe UI", 9.5f);
 
         var speakerCaption = new Label { AutoSize = true, Text = "Meeting audio  (the speaker/headphones you hear the call through):" };
@@ -41,6 +42,7 @@ public sealed class MainForm : Form
         _refreshLink.Location = new Point(x, y); y += 28;
         _timeLabel.Location = new Point(x + 110, y); y += 46;
         _recordButton.Location = new Point(x, y); y += 74;
+        _muteButton.Location = new Point(x, y); y += 50;
         _statusLabel.Location = new Point(x, y);
         _statusLabel.MaximumSize = new Size(380, 0);
         _updateLink.Location = new Point(x, ClientSize.Height - 24);
@@ -50,11 +52,12 @@ public sealed class MainForm : Form
         {
             speakerCaption, _speakerCombo, _speakerLevel,
             micCaption, _micCombo, _micLevel,
-            _refreshLink, _timeLabel, _recordButton, _statusLabel, _updateLink
+            _refreshLink, _timeLabel, _recordButton, _muteButton, _statusLabel, _updateLink
         });
 
         SetIdleLook();
         _recordButton.Click += async (_, _) => await ToggleRecording();
+        _muteButton.Click += (_, _) => ToggleMicMute();
         _refreshLink.LinkClicked += (_, _) => LoadDevices();
         _updateLink.LinkClicked += async (_, _) => await CheckForUpdates();
         _uiTimer.Tick += (_, _) => UpdateMeters();
@@ -208,6 +211,57 @@ public sealed class MainForm : Form
         if (answer == DialogResult.Yes) await StopAndSave();
     }
 
+    // Global hotkey: Ctrl+Alt+M (NOT Ctrl+Shift+M — that's Teams' own mute key,
+    // and a global registration would steal it from Teams).
+    private const int HotkeyId = 1;
+    private const int WM_HOTKEY = 0x0312;
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        RegisterHotKey(Handle, HotkeyId, 0x0002 | 0x0001 /* Ctrl+Alt */, (uint)Keys.M);
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        UnregisterHotKey(Handle, HotkeyId);
+        base.OnHandleDestroyed(e);
+    }
+
+    protected override void WndProc(ref Message m)
+    {
+        if (m.Msg == WM_HOTKEY && (int)m.WParam == HotkeyId) ToggleMicMute();
+        base.WndProc(ref m);
+    }
+
+    private void ToggleMicMute()
+    {
+        if (!_recorder.IsRecording) return;
+        _recorder.MicMuted = !_recorder.MicMuted;
+        UpdateMuteLook();
+    }
+
+    private void UpdateMuteLook()
+    {
+        if (_recorder.IsRecording && _recorder.MicMuted)
+        {
+            _muteButton.Text = "🔊  Unmute — your mic is NOT being recorded   (Ctrl+Alt+M)";
+            _muteButton.BackColor = Color.DarkOrange;
+            _muteButton.ForeColor = Color.White;
+        }
+        else
+        {
+            _muteButton.Text = "🔇  Mute my mic in the recording   (Ctrl+Alt+M)";
+            _muteButton.BackColor = Color.Gainsboro;
+            _muteButton.ForeColor = Color.Black;
+        }
+    }
+
     private static string UpdateLinkIdleText => $"v{Updater.Fmt(Updater.Current)} — check for updates";
 
     private async Task CheckForUpdates()
@@ -275,6 +329,8 @@ public sealed class MainForm : Form
         _recordButton.Text = "⏹  Stop and save";
         _recordButton.BackColor = Color.Firebrick;
         _recordButton.ForeColor = Color.White;
+        _muteButton.Enabled = true;
+        UpdateMuteLook();
         _speakerCombo.Enabled = _micCombo.Enabled = _refreshLink.Enabled = _updateLink.Enabled = false;
         _statusLabel.Text = "Recording. The top bar should move when people in the meeting talk;\nthe bottom bar when YOU talk. If the top bar never moves, check that\nthe meeting is using the speaker selected above.";
     }
@@ -285,6 +341,8 @@ public sealed class MainForm : Form
         _recordButton.BackColor = Color.FromArgb(0, 120, 60);
         _recordButton.ForeColor = Color.White;
         _recordButton.Enabled = true;
+        _muteButton.Enabled = false;
+        UpdateMuteLook();
         _speakerCombo.Enabled = _micCombo.Enabled = _refreshLink.Enabled = _updateLink.Enabled = true;
         _timeLabel.Text = "00:00:00";
         if (string.IsNullOrEmpty(_statusLabel.Text) || _statusLabel.Text.StartsWith("Recording"))
