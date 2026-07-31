@@ -12,6 +12,7 @@ public sealed class MainForm : Form
     private readonly Label _timeLabel = new() { AutoSize = true, Font = new Font("Segoe UI", 22f, FontStyle.Bold), Text = "00:00:00" };
     private readonly Label _statusLabel = new() { AutoSize = true, ForeColor = Color.DimGray, Text = "Pick your devices (already set to your defaults), then press Record." };
     private readonly LinkLabel _refreshLink = new() { AutoSize = true, Text = "refresh device list" };
+    private readonly LinkLabel _updateLink = new() { AutoSize = true };
     private readonly System.Windows.Forms.Timer _uiTimer = new() { Interval = 100 };
 
     private readonly AudioRecorder _recorder = new();
@@ -24,7 +25,7 @@ public sealed class MainForm : Form
         Text = "Meeting Recorder";
         FormBorderStyle = FormBorderStyle.FixedSingle;
         MaximizeBox = false;
-        ClientSize = new Size(420, 356);
+        ClientSize = new Size(420, 386);
         Font = new Font("Segoe UI", 9.5f);
 
         var speakerCaption = new Label { AutoSize = true, Text = "Meeting audio  (the speaker/headphones you hear the call through):" };
@@ -42,17 +43,20 @@ public sealed class MainForm : Form
         _recordButton.Location = new Point(x, y); y += 74;
         _statusLabel.Location = new Point(x, y);
         _statusLabel.MaximumSize = new Size(380, 0);
+        _updateLink.Location = new Point(x, ClientSize.Height - 24);
+        _updateLink.Text = UpdateLinkIdleText;
 
         Controls.AddRange(new Control[]
         {
             speakerCaption, _speakerCombo, _speakerLevel,
             micCaption, _micCombo, _micLevel,
-            _refreshLink, _timeLabel, _recordButton, _statusLabel
+            _refreshLink, _timeLabel, _recordButton, _statusLabel, _updateLink
         });
 
         SetIdleLook();
         _recordButton.Click += async (_, _) => await ToggleRecording();
         _refreshLink.LinkClicked += (_, _) => LoadDevices();
+        _updateLink.LinkClicked += async (_, _) => await CheckForUpdates();
         _uiTimer.Tick += (_, _) => UpdateMeters();
         _uiTimer.Start();
         _recorder.Failed += () => BeginInvoke(OnCaptureFailure);
@@ -204,6 +208,53 @@ public sealed class MainForm : Form
         if (answer == DialogResult.Yes) await StopAndSave();
     }
 
+    private static string UpdateLinkIdleText => $"v{Updater.Fmt(Updater.Current)} — check for updates";
+
+    private async Task CheckForUpdates()
+    {
+        if (_recorder.IsRecording || _busySaving) return;
+        _updateLink.Enabled = false;
+        _updateLink.Text = "checking for updates…";
+        try
+        {
+            var found = await Updater.CheckAsync();
+            if (found == null)
+            {
+                _updateLink.Text = $"v{Updater.Fmt(Updater.Current)} — you're up to date";
+                return;
+            }
+            var answer = MessageBox.Show(this,
+                $"A new version is available: {Updater.Fmt(found.Value.Version)} " +
+                $"(you have {Updater.Fmt(Updater.Current)}).\n\n" +
+                "Download it and restart the app now?",
+                "Meeting Recorder", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer != DialogResult.Yes)
+            {
+                _updateLink.Text = UpdateLinkIdleText;
+                return;
+            }
+            _recordButton.Enabled = false;
+            _updateLink.Text = "updating…";
+            var progress = new Progress<string>(s => _statusLabel.Text = s);
+            await Updater.DownloadAndRestartAsync(found.Value.Url, progress);
+            // app restarts; nothing more to do here
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this,
+                "Could not update:\n\n" + ex.Message +
+                "\n\nYou can also download the newest version yourself from\n" +
+                "github.com/intern12345678/meeting-recorder/releases",
+                "Meeting Recorder", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            _updateLink.Text = UpdateLinkIdleText;
+            _recordButton.Enabled = true;
+        }
+        finally
+        {
+            _updateLink.Enabled = !_recorder.IsRecording;
+        }
+    }
+
     private void UpdateMeters()
     {
         if (_recorder.IsRecording)
@@ -224,7 +275,7 @@ public sealed class MainForm : Form
         _recordButton.Text = "⏹  Stop and save";
         _recordButton.BackColor = Color.Firebrick;
         _recordButton.ForeColor = Color.White;
-        _speakerCombo.Enabled = _micCombo.Enabled = _refreshLink.Enabled = false;
+        _speakerCombo.Enabled = _micCombo.Enabled = _refreshLink.Enabled = _updateLink.Enabled = false;
         _statusLabel.Text = "Recording. The top bar should move when people in the meeting talk;\nthe bottom bar when YOU talk. If the top bar never moves, check that\nthe meeting is using the speaker selected above.";
     }
 
@@ -234,7 +285,7 @@ public sealed class MainForm : Form
         _recordButton.BackColor = Color.FromArgb(0, 120, 60);
         _recordButton.ForeColor = Color.White;
         _recordButton.Enabled = true;
-        _speakerCombo.Enabled = _micCombo.Enabled = _refreshLink.Enabled = true;
+        _speakerCombo.Enabled = _micCombo.Enabled = _refreshLink.Enabled = _updateLink.Enabled = true;
         _timeLabel.Text = "00:00:00";
         if (string.IsNullOrEmpty(_statusLabel.Text) || _statusLabel.Text.StartsWith("Recording"))
             _statusLabel.Text = "Pick your devices (already set to your defaults), then press Record.";

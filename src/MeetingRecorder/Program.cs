@@ -10,6 +10,7 @@ internal static class Program
         Application.EnableVisualStyles();
         Application.SetCompatibleTextRenderingDefault(false);
         Application.SetHighDpiMode(HighDpiMode.SystemAware);
+        Updater.CleanupOldVersion();
         MediaFoundationApi.Startup();
         try
         {

@@ -50,6 +50,8 @@ That's it. The MP3 has everything mixed together, ready to share or transcribe.
 - If you switch to a **Bluetooth headset mid-call**, the app keeps recording
   the old device — stop, click "refresh device list", and start again.
 - Recording keeps your PC awake, so a long meeting won't be cut off by sleep.
+- **Updates are built in** — click *"check for updates"* at the bottom of the
+  window and the app fetches the newest version and restarts itself.
 - **Ask before you record.** Follow your company's policy and local law on
   recording calls — this app does not announce that it's recording.
 
