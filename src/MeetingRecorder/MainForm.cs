@@ -332,7 +332,7 @@ public sealed class MainForm : Form
         _muteButton.Enabled = true;
         UpdateMuteLook();
         _speakerCombo.Enabled = _micCombo.Enabled = _refreshLink.Enabled = _updateLink.Enabled = false;
-        _statusLabel.Text = "Recording. The top bar should move when people in the meeting talk;\nthe bottom bar when YOU talk. If the top bar never moves, check that\nthe meeting is using the speaker selected above.";
+        _statusLabel.Text = "Recording. Your mic starts MUTED — press the orange button (or\nCtrl+Alt+M) to put your voice in the recording. The top bar moves when\npeople in the meeting talk; if it never moves, check that the meeting\nis using the speaker selected above.";
     }
 
     private void SetIdleLook()

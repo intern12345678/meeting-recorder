@@ -35,11 +35,12 @@ call and **Stop and save** after.
      playing through a different speaker — pick the right one in the top
      dropdown (the one you actually hear the call through), then press Record
      again.
-4. When you mute yourself in the meeting, press **🔇 Mute my mic in the
-   recording** too (or hit **Ctrl+Alt+M** from any window). Things you say
-   while muted then stay out of the recording. The button turns orange while
-   your mic is muted — press it again (or Ctrl+Alt+M) when you unmute.
-   Every new recording starts with the mic ON.
+4. **Your mic starts muted in the recording.** When you unmute yourself in
+   the meeting to talk, press the orange **🔊 Unmute** button too (or hit
+   **Ctrl+Alt+M** from any window) so your voice goes into the recording;
+   press it again (or Ctrl+Alt+M) when you re-mute in the meeting. Orange
+   button = your mic is NOT being recorded. Meeting audio records the whole
+   time either way.
 5. When the meeting ends, press **⏹ Stop and save** and choose where to save
    the MP3.
 

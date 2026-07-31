@@ -42,7 +42,7 @@ public sealed class AudioRecorder : IDisposable
         if (_recording) throw new InvalidOperationException("Already recording");
         WavPath = wavPath;
         CaptureError = null;
-        MicMuted = false;   // every recording starts with the mic audible
+        MicMuted = true;    // every recording starts with the mic muted; user unmutes deliberately
 
         _loopback = new WasapiLoopbackCapture(speakerDevice);
         _mic = new WasapiCapture(micDevice);
