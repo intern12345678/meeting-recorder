@@ -78,16 +78,27 @@ public sealed class MainForm : Form
         FillCombo(_speakerCombo, _speakers, DefaultId(enumerator, DataFlow.Render));
         FillCombo(_micCombo, _mics, DefaultId(enumerator, DataFlow.Capture));
 
-        if (_speakers.Count == 0 || _mics.Count == 0)
+        if (_mics.Count == 0)
         {
-            _statusLabel.Text = "No speaker or microphone found — plug one in, then click 'refresh device list'.";
+            _micCombo.Items.Add("(no microphone — your voice won't be recorded)");
+            _micCombo.SelectedIndex = 0;
+        }
+
+        if (_speakers.Count == 0)
+        {
+            _statusLabel.Text = "No speaker/headphones found — plug one in, then click 'refresh device list'.";
             _recordButton.Enabled = false;
         }
         else
         {
             _recordButton.Enabled = true;
+            _statusLabel.Text = _mics.Count == 0
+                ? "No microphone found — recording will capture the meeting audio only.\nPress Record when ready."
+                : "Pick your devices (already set to your defaults), then press Record.";
         }
     }
+
+    private bool HasMic => _mics.Count > 0;
 
     private static string? DefaultId(MMDeviceEnumerator enumerator, DataFlow flow)
     {
@@ -120,7 +131,8 @@ public sealed class MainForm : Form
             try
             {
                 string wav = Path.Combine(Path.GetTempPath(), $"MeetingRecorder_{DateTime.Now:yyyyMMdd_HHmmss}.wav");
-                _recorder.Start(_speakers[_speakerCombo.SelectedIndex], _mics[_micCombo.SelectedIndex], wav);
+                _recorder.Start(_speakers[_speakerCombo.SelectedIndex],
+                                HasMic ? _mics[_micCombo.SelectedIndex] : null, wav);
             }
             catch (Exception ex)
             {
@@ -241,14 +253,14 @@ public sealed class MainForm : Form
 
     private void ToggleMicMute()
     {
-        if (!_recorder.IsRecording) return;
+        if (!_recorder.IsRecording || !HasMic) return;
         _recorder.MicMuted = !_recorder.MicMuted;
         UpdateMuteLook();
     }
 
     private void UpdateMuteLook()
     {
-        if (_recorder.IsRecording && _recorder.MicMuted)
+        if (_recorder.IsRecording && HasMic && _recorder.MicMuted)
         {
             _muteButton.Text = "🔊  Unmute — your mic is NOT being recorded   (Ctrl+Alt+M)";
             _muteButton.BackColor = Color.DarkOrange;
@@ -329,10 +341,12 @@ public sealed class MainForm : Form
         _recordButton.Text = "⏹  Stop and save";
         _recordButton.BackColor = Color.Firebrick;
         _recordButton.ForeColor = Color.White;
-        _muteButton.Enabled = true;
+        _muteButton.Enabled = HasMic;
         UpdateMuteLook();
         _speakerCombo.Enabled = _micCombo.Enabled = _refreshLink.Enabled = _updateLink.Enabled = false;
-        _statusLabel.Text = "Recording. Your mic starts MUTED — press the orange button (or\nCtrl+Alt+M) to put your voice in the recording. The top bar moves when\npeople in the meeting talk; if it never moves, check that the meeting\nis using the speaker selected above.";
+        _statusLabel.Text = HasMic
+            ? "Recording. Your mic starts MUTED — press the orange button (or\nCtrl+Alt+M) to put your voice in the recording. The top bar moves when\npeople in the meeting talk; if it never moves, check that the meeting\nis using the speaker selected above."
+            : "Recording meeting audio (no microphone). The top bar moves when\npeople in the meeting talk; if it never moves, check that the meeting\nis using the speaker selected above.";
     }
 
     private void SetIdleLook()

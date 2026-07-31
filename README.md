@@ -48,6 +48,9 @@ That's it. The MP3 has everything mixed together, ready to share or transcribe.
 
 ## Good to know
 
+- **No microphone? No problem** — the app records the meeting audio anyway;
+  only your own voice is left out.
+
 - **Your volume knob doesn't matter** — the recording is taken digitally, so it
   sounds the same even if your speakers are quiet. Muting the *meeting app's
   speaker* does silence the recording, though.

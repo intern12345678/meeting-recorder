@@ -37,7 +37,8 @@ public sealed class AudioRecorder : IDisposable
 
     public bool IsRecording => _recording;
 
-    public void Start(MMDevice speakerDevice, MMDevice micDevice, string wavPath)
+    /// <param name="micDevice">May be null — recording then captures meeting audio only.</param>
+    public void Start(MMDevice speakerDevice, MMDevice? micDevice, string wavPath)
     {
         if (_recording) throw new InvalidOperationException("Already recording");
         WavPath = wavPath;
@@ -45,32 +46,34 @@ public sealed class AudioRecorder : IDisposable
         MicMuted = true;    // every recording starts with the mic muted; user unmutes deliberately
 
         _loopback = new WasapiLoopbackCapture(speakerDevice);
-        _mic = new WasapiCapture(micDevice);
-
         _loopbackBuffer = MakeBuffer(_loopback.WaveFormat);
-        _micBuffer = MakeBuffer(_mic.WaveFormat);
-
         _loopback.DataAvailable += (_, e) =>
         {
             _loopbackBuffer.AddSamples(e.Buffer, 0, e.BytesRecorded);
             LoopbackPeak = Peak(e.Buffer, e.BytesRecorded, _loopback.WaveFormat);
         };
-        _mic.DataAvailable += (_, e) =>
-        {
-            // Feed zeros while muted so the mic stream keeps its timing in the mix.
-            if (MicMuted) Array.Clear(e.Buffer, 0, e.BytesRecorded);
-            _micBuffer.AddSamples(e.Buffer, 0, e.BytesRecorded);
-            MicPeak = MicMuted ? 0 : Peak(e.Buffer, e.BytesRecorded, _mic.WaveFormat);
-        };
         _loopback.RecordingStopped += (_, e) => OnCaptureStopped(e.Exception);
-        _mic.RecordingStopped += (_, e) => OnCaptureStopped(e.Exception);
+
+        if (micDevice != null)
+        {
+            _mic = new WasapiCapture(micDevice);
+            _micBuffer = MakeBuffer(_mic.WaveFormat);
+            _mic.DataAvailable += (_, e) =>
+            {
+                // Feed zeros while muted so the mic stream keeps its timing in the mix.
+                if (MicMuted) Array.Clear(e.Buffer, 0, e.BytesRecorded);
+                _micBuffer.AddSamples(e.Buffer, 0, e.BytesRecorded);
+                MicPeak = MicMuted ? 0 : Peak(e.Buffer, e.BytesRecorded, _mic.WaveFormat);
+            };
+            _mic.RecordingStopped += (_, e) => OnCaptureStopped(e.Exception);
+        }
 
         var mixer = new MixingSampleProvider(WaveFormat.CreateIeeeFloatWaveFormat(SampleRate, 1))
         {
             ReadFully = true
         };
         mixer.AddMixerInput(ToMono44100(_loopbackBuffer));
-        mixer.AddMixerInput(ToMono44100(_micBuffer));
+        if (_micBuffer != null) mixer.AddMixerInput(ToMono44100(_micBuffer));
         _mixedOutput = new SampleToWaveProvider16(mixer);
 
         _writer = new WaveFileWriter(wavPath, _mixedOutput.WaveFormat);
@@ -84,7 +87,7 @@ public sealed class AudioRecorder : IDisposable
         _recording = true;
         _clock.Restart();
         _loopback.StartRecording();
-        _mic.StartRecording();
+        _mic?.StartRecording();
 
         _writerThread = new Thread(WriterLoop) { IsBackground = true, Name = "wav-writer" };
         _writerThread.Start();
